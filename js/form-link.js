@@ -231,7 +231,7 @@ window.SMC_COLLEGE_FORM = {
       "3.7.1 - Industry Collaboration (Lectures from Industry Experts / Collaborative Workshops, Seminars, Conferences / Field Trips, Industry Visits)",
       "3.7.1 - Faculty Exchange Programme",
       "3.7.1 - Student Exchange Programme",
-      "3.7.2 - Activity under MoU (3.7.2)",
+      "3.7.2 - Activity under MoU",
       "5.1.3 - Soft Skills",
       "5.1.3 - Language and Communication Skills",
       "5.1.3 - Life Skills (Yoga, Physical Fitness, Health and Hygiene etc.)",
