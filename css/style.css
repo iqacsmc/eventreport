@@ -255,3 +255,4 @@ input[type=text], input[type=date], select, textarea { font-family: var(--font-r
 /* ---------- field errors ---------- */
 .field-error { display: block; color: var(--danger); font-size: .8rem; margin-top: .3rem; }
 .pickers.invalid { outline: 2px solid var(--danger); outline-offset: 3px; border-radius: 8px; }
+.picker.invalid { border-color: var(--danger); box-shadow: 0 0 0 2px rgba(179, 38, 30, .15); }

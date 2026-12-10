@@ -274,7 +274,7 @@
             <div class="field"><label for="cfMode">Mode of the Event <span class="req">*</span></label><select id="cfMode" data-opts="mode"></select></div>
           </div>
           <div class="field">
-            <label>Organised by <span class="req">*</span> <span class="muted">— select all that apply</span></label>
+            <label>Organised by <span class="req">*</span> <span class="muted">— answer each list; choose “None of the Above” if not applicable</span></label>
             <div class="pickers" id="cfPickers">
               <details class="picker"><summary>Departments <span class="pick-count" data-for="departments"></span></summary><div class="check-grid" data-group="departments"></div></details>
               <details class="picker"><summary>Centres <span class="pick-count" data-for="centres"></span></summary><div class="check-grid" data-group="centres"></div></details>
@@ -290,8 +290,8 @@
           <div class="field"><label for="cfCategory">Category of the Event <span class="req">*</span></label><select id="cfCategory" data-opts="category"></select></div>
           <div class="field"><label for="cfTheme">Theme of the Event <span class="req">*</span></label><select id="cfTheme" data-opts="theme"></select></div>
           <div class="field">
-            <label for="cfCourseCodes">Course Code(s) <span class="muted">(optional)</span></label>
-            <input type="text" id="cfCourseCodes" placeholder="e.g. 23CS/MC/CN55 — separate several codes with commas">
+            <label for="cfCourseCodes">Course Code(s) <span class="req">*</span></label>
+            <input type="text" id="cfCourseCodes" placeholder="e.g. 23CS/MC/CN55, or NA if not applicable">
           </div>
           <div class="step-actions"><a class="btn primary" id="btnForm" href="#" target="_blank" rel="noopener">Open College Event Entry Form</a></div>
         </section>

@@ -24,7 +24,7 @@ If you want to try it without hosting, open `index.html` in Chrome or Edge. Ever
 | Objectives, with optional Course Title / Code / PO-PSO-CO | New page, as bullet points |
 | Description (intro, sessions with resource persons, closing) | Paragraphs. Sessions follow the sample's pattern: **Session 1:** ***Title*** – Speaker |
 | Outcomes | Bullet points with an optional lead-in sentence |
-| Photographs with captions (drag to reorder) | New page, **two photographs per page**, headed *Geotagged Photographs* or *Photographs* |
+| Photographs with captions (drag to reorder) | New page, **two photographs per page**, one below the other, each as large as fits (full width where possible, never cropped), headed *Geotagged Photographs* or *Photographs* |
 | Participant list (scans or PDF) | New page. The first sheet is sized to fit under the heading; each further sheet fills a page of its own |
 | Sample certificate | New page |
 | Feedback (Google Forms charts or scans, plus an optional summary) | New page. Chart sizes are adjusted so the signature fits on the same page as the last chart |
@@ -48,7 +48,8 @@ The question IDs and option texts are stored in `js/form-link.js`. They were rea
 - **Open College Event Entry Form** needs the event name and dates, every field marked \* in step 12, and at least one organising department, centre, club or unit. It also checks that:
   - the mobile number has 10 digits (+91, a leading 0, spaces and hyphens are removed automatically)
   - the faculty name isn't typed in all capitals
-  - course codes follow the 23CS/MC/CN55 format (they're changed to capitals automatically)
+  - course codes follow the 23CS/MC/CN55 format (they're changed to capitals automatically), or are NA if not applicable
+  - each organising list (Departments, Centres, Clubs, Units) has an answer: the organiser(s), or "None of the Above" if not applicable
 - A problem is shown in red under the field, and the page scrolls to it.
 
 ## Tips

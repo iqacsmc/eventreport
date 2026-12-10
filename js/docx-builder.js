@@ -290,17 +290,31 @@
       outcomes.forEach(function (o) { B.push(para(richRuns(o), { numId: BULLET_NUM_ID, after: 0 })); });
     }
 
-    // ===== Photographs – max two per page =====
+    // ===== Photographs – two per page, one below the other, as large as the page allows =====
+    // Each photograph uses the full text width unless that would make the pair too tall for one
+    // page; then it is narrowed just enough (portrait photographs are limited by height).
+    // Photographs are never cropped.
     const photos = (data.photos || []).filter(function (p) { return p.img; });
     if (photos.length) {
       B.push(heading(data.photoHeading || 'Photographs (Geotagged and Non-Geotagged)', { pageBreakBefore: true }));
-      photos.forEach(function (p, i) {
-        if (i > 0 && i % 2 === 0) B.push(pageBreak());
-        const s = fit(p.img, 6.0, 3.4);
-        B.push(para(drawing(addImage(p.img), s.w, s.h, 'Photograph ' + (i + 1)),
-          { jc: 'center', before: 0, after: 240, line: 240, keepNext: true }));
-        B.push(para(richRuns(p.caption || ''), { jc: 'center', after: (i % 2 === 0) ? 600 : 0, line: 276 }));
-      });
+      const PHOTO_USABLE_H = PAGE_H_IN - 0.4;              // safety margin so Word keeps each pair on one page
+      const captionH = function (c) { return Math.max(1, Math.ceil(String(c || ' ').length / 85)) * 0.21; };
+      for (let start = 0; start < photos.length; start += 2) {
+        const pair = photos.slice(start, start + 2);
+        const firstPage = start === 0;
+        // fixed heights on this page: heading, 12pt gap under each photo, 30pt gap after the first caption, captions
+        let fixed = (firstPage ? 0.45 : 0) + 0.17 * 2 + 0.42;
+        pair.forEach(function (p) { fixed += captionH(p.caption); });
+        if (pair.length === 1) fixed += 0.21;              // a lone last photo is sized like the others
+        const maxH = Math.max(2.2, (PHOTO_USABLE_H - fixed) / 2);
+        pair.forEach(function (p, k) {
+          const i = start + k;
+          const s = fit(p.img, PAGE_W_IN, maxH);
+          B.push(para(drawing(addImage(p.img), s.w, s.h, 'Photograph ' + (i + 1)),
+            { jc: 'center', before: 0, after: 240, line: 240, keepNext: true, pageBreakBefore: k === 0 && !firstPage }));
+          B.push(para(richRuns(p.caption || ''), { jc: 'center', after: k === 0 ? 600 : 0, line: 276 }));
+        });
+      }
     }
 
     // ===== Layout estimates (inches) =====

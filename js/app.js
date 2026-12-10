@@ -437,6 +437,7 @@
     'cfFacultyName', 'cfFacultyMobile', 'cfLevel', 'cfMode', 'cfMou', 'cfAlumnae', 'cfFmm150', 'cfCategory', 'cfTheme',
     'cfCourseCodes', 'cfOrganiser'];
   const CF_GROUPS = ['departments', 'centres', 'clubs', 'units'];
+  const NONE_OPT = 'None of the Above';
 
   function lines(s) { return String(s || '').split(/\n/).map(x => x.replace(/^\s*(?:[-•*●▪]|\d+[.)])\s+/, '').trim()).filter(Boolean); }
 
@@ -555,13 +556,13 @@
     eventName: v => isAllCaps(v) ? 'Please don’t type the name in capital letters, e.g. A Two-Day Workshop on Data Analytics.' : '',
     cfFacultyName: v => isAllCaps(v) ? 'Please don’t type the name in capital letters, e.g. Dr. Rebecca Devaprasad.' : '',
     cfFacultyMobile: v => !v ? '' : (/^[6-9]\d{9}$/.test(normaliseMobile(v)) ? '' : 'Enter a 10-digit mobile number, e.g. 9876543210.'),
-    cfCourseCodes: v => !v ? '' : (v.split(',').map(x => x.trim().toUpperCase()).filter(Boolean).every(x => COURSE_CODE_RE.test(x)) ? '' : 'Use the format 23CS/MC/CN55. Separate several codes with commas.'),
+    cfCourseCodes: v => !v ? '' : (/^n\/?a$/i.test(v.trim()) || v.split(',').map(x => x.trim().toUpperCase()).filter(Boolean).every(x => COURSE_CODE_RE.test(x)) ? '' : 'Use the format 23CS/MC/CN55 (separate several codes with commas), or type NA if not applicable.'),
     courseCode: v => !v ? '' : (v.split(',').map(x => x.trim().toUpperCase()).filter(Boolean).every(x => COURSE_CODE_RE.test(x)) ? '' : 'Use the format 23CS/MC/CN55.')
   };
   // tidy values once the person leaves the field
   const TIDY = {
     cfFacultyMobile: v => { const d = normaliseMobile(v); return /^\d{10}$/.test(d) ? d : v; },
-    cfCourseCodes: v => v.split(',').map(x => x.trim().toUpperCase()).filter(Boolean).join(', '),
+    cfCourseCodes: v => /^n\/?a$/i.test(v.trim()) ? 'NA' : v.split(',').map(x => x.trim().toUpperCase()).filter(Boolean).join(', '),
     courseCode: v => v.split(',').map(x => x.trim().toUpperCase()).filter(Boolean).join(', ')
   };
 
@@ -609,7 +610,10 @@
     document.addEventListener('input', e => { if (e.target.classList && e.target.classList.contains('invalid')) fieldError(e.target, ''); });
     document.addEventListener('change', e => {
       if (e.target.tagName === 'SELECT' && e.target.value) fieldError(e.target, '');
-      if (e.target.closest && e.target.closest('#cfPickers')) $('#cfPickers').classList.remove('invalid');
+      if (e.target.closest && e.target.closest('#cfPickers')) {
+        $('#cfPickers').classList.remove('invalid');
+        const d = e.target.closest('.picker'); if (d && e.target.checked) d.classList.remove('invalid');
+      }
     });
   }
 
@@ -700,7 +704,17 @@
         box.appendChild(l);
       });
     });
-    $('#sec-college').addEventListener('change', e => { if (e.target.type === 'checkbox') updatePickCounts(); });
+    $('#sec-college').addEventListener('change', e => {
+      if (e.target.type !== 'checkbox') return;
+      // "None of the Above" and real choices in the same list exclude each other
+      const box = e.target.closest('.check-grid');
+      if (box && e.target.checked) {
+        $$('input', box).forEach(i => {
+          if (i !== e.target && ((e.target.value === NONE_OPT) !== (i.value === NONE_OPT))) i.checked = false;
+        });
+      }
+      updatePickCounts();
+    });
     // course code follows the Objectives course code unless edited here
     $('#courseCode').addEventListener('input', () => { if (!courseCodesTouched) $('#cfCourseCodes').value = $('#courseCode').value; });
     $('#cfCourseCodes').addEventListener('input', () => { courseCodesTouched = !!$('#cfCourseCodes').value.trim(); });
@@ -711,16 +725,26 @@
     ['#btnForm'].forEach(sel => $(sel).addEventListener('click', e => {
       const a = e.currentTarget;
       // the college form needs these; check them here so nothing is missed there
-      const required = ['cfFacultyName', 'cfFacultyMobile', 'cfLevel', 'cfMode', 'cfMou', 'cfAlumnae', 'cfFmm150', 'cfCategory', 'cfTheme'];
+      const required = ['cfFacultyName', 'cfFacultyMobile', 'cfLevel', 'cfMode', 'cfMou', 'cfAlumnae', 'cfFmm150', 'cfCategory', 'cfTheme', 'cfCourseCodes'];
       const eventBad = validate(['eventName', 'dateFrom', 'dateTo'], ['eventName', 'dateFrom', 'dateTo']);
-      const formBad = validate(required.concat(['cfCourseCodes']), required);
-      const noOrganiser = !$$('#cfPickers input:checked').length;
+      const formBad = validate(required, required);
+      // the college form needs an answer in every list: a real choice or "None of the Above"
+      const GROUP_NAMES = { departments: 'Departments', centres: 'Centres', clubs: 'Clubs', units: 'Units' };
+      const unanswered = CF_GROUPS.filter(g => !$$('.check-grid[data-group="' + g + '"] input:checked').length);
+      $$('#cfPickers .picker').forEach(d => {
+        const g = $('.check-grid', d).dataset.group;
+        d.classList.toggle('invalid', unanswered.includes(g));
+        if (unanswered.includes(g)) d.open = true;
+      });
+      // and at least one real organiser; "None of the Above" in every list is not enough
+      const noOrganiser = !unanswered.length && !$$('#cfPickers input:checked').some(i => i.value !== NONE_OPT);
       $('#cfPickers').classList.toggle('invalid', noOrganiser);
-      if (eventBad || formBad || noOrganiser) {
+      if (eventBad || formBad || unanswered.length || noOrganiser) {
         e.preventDefault();
         if (eventBad) goTo(eventBad, 'Please fill in the event name and dates in step 1 first.');
         else if (formBad) goTo(formBad, 'Please complete the highlighted fields before opening the college form.');
-        else goTo($('#cfPickers'), 'Please tick at least one organising department, centre, club or unit.');
+        else if (unanswered.length) goTo($('#cfPickers .picker.invalid'), 'Please answer ' + unanswered.map(g => GROUP_NAMES[g]).join(', ') + ': choose the organiser(s), or “None of the Above” if not applicable.');
+        else goTo($('#cfPickers'), 'Please choose at least one organising department, centre, club or unit (not “None of the Above” in every list).');
         return;
       }
       a.href = window.SMCForm.buildPrefillUrl(formValues());
