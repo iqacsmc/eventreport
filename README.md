@@ -90,6 +90,7 @@ The report uses Word styles, so it is easy to edit and new text matches automati
 
 ```
 index.html            the form
+instructions.html     instructions for users (linked from the top bar)
 assets/               college logo and favicon (from the letterhead)
 css/style.css         styling
 js/app.js             form behaviour and image processing

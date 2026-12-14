@@ -271,3 +271,6 @@ input[type=text], input[type=date], select, textarea { font-family: var(--font-r
 .photo-group .sub-title { font: 600 .95rem/1.3 var(--font); color: var(--brand-ink); margin: 0 0 .6rem; }
 .photo-group .photo-list { margin-bottom: .6rem; }
 #sec-photos.invalid-photos .photo-group { border-color: var(--danger); }
+
+/* link styled as a button (Instructions) */
+a.btn { text-decoration: none; }
