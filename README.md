@@ -52,6 +52,27 @@ The question IDs and option texts are stored in `js/form-link.js`. They were rea
   - each organising list (Departments, Centres, Clubs, Units) has an answer: the organiser(s), or "None of the Above" if not applicable
 - A problem is shown in red under the field, and the page scrolls to it.
 
+## Editing the generated report in Word
+
+The report uses Word styles, so it is easy to edit and new text matches automatically:
+
+| Style | Used for |
+|---|---|
+| Normal | Body text: Times New Roman 12 pt, 1.5 line spacing, justified, 12 pt after |
+| Report Title | "EVENT REPORT" |
+| Report Heading | Section headings (bold, centred, capitals; listed in the Navigation Pane) |
+| Report Heading – New Page | A section heading that starts on a new page |
+| Report Picture / Report Picture – New Page | Photographs, attendance sheets, charts (a photograph stays with its caption) |
+| Report Caption | Photograph captions |
+| Report Bullet | Bullet points |
+| Report Table Text | The details table |
+| Report Signature | Signature lines |
+| SMC Letterhead | Header, footer and watermark (leave as it is) |
+
+- **Pasting or typing new text** gives Normal body text. Paste with *Keep Text Only* to drop outside formatting.
+- **To remove a page break before a heading or picture,** click in it and choose *Report Heading* or *Report Picture* in the Styles gallery. To add one, choose the *– New Page* style.
+- Press Enter after a heading or picture to start an ordinary paragraph.
+
 ## Tips
 
 - **Bold and italic text:** in any text box, type `**bold**` or `*italic*`.

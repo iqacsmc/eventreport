@@ -27,13 +27,12 @@
       .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
   }
 
-  const FONT = '<w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>';
-
+  // Font, size, spacing and alignment come from the Word styles added in addStyles(), so that text
+  // typed or pasted later in Word matches automatically. Runs only carry bold / italic / underline.
   function rPr(o) {
     o = o || {};
-    return '<w:rPr>' + FONT + (o.b ? '<w:b/><w:bCs/>' : '') + (o.i ? '<w:i/><w:iCs/>' : '') +
-      '<w:sz w:val="' + (o.size || 24) + '"/><w:szCs w:val="' + (o.size || 24) + '"/>' +
-      (o.u ? '<w:u w:val="single"/>' : '') + '<w:lang w:val="en-GB"/></w:rPr>';
+    const x = (o.b ? '<w:b/><w:bCs/>' : '') + (o.i ? '<w:i/><w:iCs/>' : '') + (o.u ? '<w:u w:val="single"/>' : '');
+    return x ? '<w:rPr>' + x + '</w:rPr>' : '';
   }
 
   function run(text, o) {
@@ -62,38 +61,83 @@
     return out.join('');
   }
 
+  /**
+   * Paragraph properties: a style (default Normal) plus only the settings that differ from it.
+   * o: { style, keepNext (true/false), numId, before, after, line, jc }
+   */
   function pPr(o) {
     o = o || {};
-    let x = '<w:pPr>';
-    if (o.keepNext) x += '<w:keepNext/>';
-    if (o.keepLines) x += '<w:keepLines/>';
-    if (o.pageBreakBefore) x += '<w:pageBreakBefore/>';
+    let x = '';
+    if (o.style) x += '<w:pStyle w:val="' + o.style + '"/>';
+    if (o.keepNext === true) x += '<w:keepNext/>';
+    if (o.keepNext === false) x += '<w:keepNext w:val="0"/>';
     if (o.numId) x += '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="' + o.numId + '"/></w:numPr>';
-    const line = o.line || 360; // 1.5 line spacing
-    x += '<w:spacing w:before="' + (o.before || 0) + '" w:after="' + (o.after == null ? 120 : o.after) +
-      '" w:line="' + line + '" w:lineRule="auto"/>';
-    if (o.ind) x += o.ind;
-    x += '<w:jc w:val="' + (o.jc || 'both') + '"/>';
-    x += rPr(o.r) + '</w:pPr>';
-    return x;
+    if (o.before != null || o.after != null || o.line != null) {
+      x += '<w:spacing' + (o.before != null ? ' w:before="' + o.before + '"' : '') + (o.after != null ? ' w:after="' + o.after + '"' : '') +
+        (o.line != null ? ' w:line="' + o.line + '" w:lineRule="auto"' : '') + '/>';
+    }
+    if (o.jc) x += '<w:jc w:val="' + o.jc + '"/>';
+    return x ? '<w:pPr>' + x + '</w:pPr>' : '';
   }
 
   function para(runsXml, o) {
     return '<w:p>' + pPr(o) + (runsXml || '') + '</w:p>';
   }
 
+  // Section heading: "Report Heading" (bold, centred, capitals, keep with next, shown in the Navigation Pane).
+  // A section that starts on a new page uses "Report Heading – New Page" instead. The new-page setting lives
+  // in the style (not hidden in the paragraph), so pressing Enter after a heading gives a normal paragraph,
+  // and choosing "Report Heading" in Word's Styles removes the page break. A separate page-break paragraph
+  // is not used because Word moves it to the next page when the page before is full, leaving a blank page.
   function heading(text, o) {
     o = o || {};
-    return para(run(String(text).toUpperCase(), { b: true }),
-      { jc: 'center', before: o.pageBreakBefore ? 0 : 240, after: 160, keepNext: true, pageBreakBefore: o.pageBreakBefore, r: { b: true } });
-  }
-
-  function pageBreak() {
-    return '<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:r><w:br w:type="page"/></w:r></w:p>';
+    return para(run(String(text)), { style: o.pageBreakBefore ? 'SMCHeadingNewPage' : 'SMCHeading' });
   }
 
   function emptyPara(after) {
     return '<w:p><w:pPr><w:spacing w:before="0" w:after="' + (after || 0) + '" w:line="240" w:lineRule="auto"/></w:pPr></w:p>';
+  }
+
+  // ---------- Word styles ----------
+  const TNR = '<w:rFonts w:ascii="Times New Roman" w:eastAsia="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/>';
+  function styleXml(id, name, pPrXml, rPrXml, extra) {
+    return '<w:style w:type="paragraph" w:customStyle="1" w:styleId="' + id + '"><w:name w:val="' + name + '"/>' +
+      (extra != null ? extra : '<w:basedOn w:val="Normal"/><w:next w:val="Normal"/>') + '<w:qFormat/>' +
+      (pPrXml ? '<w:pPr>' + pPrXml + '</w:pPr>' : '') + (rPrXml ? '<w:rPr>' + rPrXml + '</w:rPr>' : '') + '</w:style>';
+  }
+  /**
+   * Normal = the report's body text (Times New Roman 12 pt, 1.5 lines, justified, 12 pt after).
+   * The letterhead's paragraphs get their own "SMC Letterhead" style, a copy of the template's
+   * old Normal, so the header, footer and watermark look exactly as before.
+   */
+  function addStyles(styles) {
+    const NORMAL = '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/>' +
+      '<w:pPr><w:spacing w:before="0" w:after="240" w:line="360" w:lineRule="auto"/><w:jc w:val="both"/></w:pPr>' +
+      '<w:rPr>' + TNR + '<w:sz w:val="24"/><w:szCs w:val="24"/><w:lang w:val="en-GB"/></w:rPr></w:style>';
+    styles = styles.replace(/<w:style w:type="paragraph" w:default="1" w:styleId="Normal">[\s\S]*?<\/w:style>/, NORMAL);
+    // the template's Header / Footer styles follow the letterhead style, not the new Normal
+    styles = styles.replace(/(<w:style [^>]*w:styleId="(?:Header|Footer)"[^>]*>[\s\S]*?)<w:basedOn w:val="Normal"\/>/g, '$1<w:basedOn w:val="SMCLetterhead"/>');
+    const add =
+      styleXml('SMCLetterhead', 'SMC Letterhead', '', '', '') +   // no base style: same as the template's old Normal
+      styleXml('SMCTitle', 'Report Title', '<w:keepNext/><w:jc w:val="center"/>', '<w:b/><w:bCs/><w:caps/>') +
+      styleXml('SMCHeading', 'Report Heading', '<w:keepNext/><w:keepLines/><w:spacing w:before="0" w:after="240"/><w:jc w:val="center"/><w:outlineLvl w:val="0"/>', '<w:b/><w:bCs/><w:caps/>') +
+      styleXml('SMCHeadingNewPage', 'Report Heading \u2013 New Page', '<w:pageBreakBefore/>', '', '<w:basedOn w:val="SMCHeading"/><w:next w:val="Normal"/>') +
+      styleXml('SMCPicture', 'Report Picture', '<w:keepNext/><w:spacing w:after="240" w:line="240" w:lineRule="auto"/><w:jc w:val="center"/>', '',
+        '<w:basedOn w:val="Normal"/><w:next w:val="SMCCaption"/>') +
+      styleXml('SMCPictureNewPage', 'Report Picture \u2013 New Page', '<w:pageBreakBefore/>', '', '<w:basedOn w:val="SMCPicture"/><w:next w:val="SMCCaption"/>') +
+      styleXml('SMCCaption', 'Report Caption', '<w:spacing w:after="240" w:line="276" w:lineRule="auto"/><w:jc w:val="center"/>', '') +
+      // bullets sit close together (contextual spacing) with 12 pt after the last one
+      styleXml('SMCBullet', 'Report Bullet', '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="' + BULLET_NUM_ID + '"/></w:numPr><w:spacing w:after="240"/><w:contextualSpacing/>', '',
+        '<w:basedOn w:val="Normal"/>') +
+      styleXml('SMCTableText', 'Report Table Text', '<w:spacing w:after="0" w:line="276" w:lineRule="auto"/><w:jc w:val="left"/>', '') +
+      styleXml('SMCSignature', 'Report Signature', '<w:spacing w:after="0" w:line="240" w:lineRule="auto"/><w:jc w:val="left"/>', '');
+    return styles.replace('</w:styles>', add + '</w:styles>');
+  }
+
+  /** Give every letterhead paragraph (header / footer, including text boxes) the "SMC Letterhead" style. */
+  function pinLetterhead(xml) {
+    return xml.replace(/<w:p(\s[^>]*)?>(?!<w:pPr>)/g, function (m) { return m + '<w:pPr><w:pStyle w:val="SMCLetterhead"/></w:pPr>'; })
+      .replace(/(<w:p(?:\s[^>]*)?>)<w:pPr>(?!<w:pStyle)/g, '$1<w:pPr><w:pStyle w:val="SMCLetterhead"/>');
   }
 
   // ---------- images ----------
@@ -148,6 +192,10 @@
     let ct = await zip.file('[Content_Types].xml').async('string');
     let numbering = await zip.file('word/numbering.xml').async('string');
     let docXml = await zip.file('word/document.xml').async('string');
+    zip.file('word/styles.xml', addStyles(await zip.file('word/styles.xml').async('string')));
+    for (const name of Object.keys(zip.files)) {
+      if (/^word\/(header|footer)\d*\.xml$/.test(name)) zip.file(name, pinLetterhead(await zip.file(name).async('string')));
+    }
 
     // --- ensure jpeg content type ---
     if (!/Extension="jpeg"/i.test(ct)) ct = ct.replace('<Default ', '<Default Extension="jpeg" ContentType="image/jpeg"/><Default ');
@@ -183,7 +231,7 @@
     const B = []; // body parts
 
     // ===== Title =====
-    B.push(para(run('EVENT REPORT', { b: true }), { jc: 'center', after: 240, r: { b: true } }));
+    B.push(para(run('Event Report'), { style: 'SMCTitle' }));
 
     // ===== Details table =====
     const rows = [
@@ -204,7 +252,7 @@
       const values = String(r[1] || '').split(/\n/).map(function (s) { return s.trim(); }).filter(Boolean);
       if (!values.length) values.push('');
       const cellP = function (xml, bold, line) {
-        return '<w:p>' + pPr({ jc: 'left', after: 0, line: line || 276, r: { b: bold } }) + xml + '</w:p>';
+        return para(xml, { style: 'SMCTableText', line: line });
       };
       tbl += '<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="518"/><w:jc w:val="center"/></w:trPr>' +
         '<w:tc><w:tcPr><w:tcW w:w="2535" w:type="dxa"/>' + cellMar + '</w:tcPr>' + cellP(run(r[0])) + '</w:tc>' +
@@ -231,8 +279,8 @@
         if (i > 0) runs += run('  ');
         runs += drawing(addImage(img), s.w, s.h, 'Invite ' + (i + 1));
       });
-      B.push(para(runs, { jc: 'center', after: 240, line: 240, keepNext: true }));
-      B.push(para(richRuns(data.inviteCaption || 'Invite of the Event'), { jc: 'center', after: 120 }));
+      B.push(para(runs, { style: 'SMCPicture' }));
+      B.push(para(richRuns(data.inviteCaption || 'Invite of the Event'), { style: 'SMCCaption', after: 120 }));
     }
 
     // ===== Objectives (new page) =====
@@ -250,18 +298,18 @@
           const lines = String(r[1]).split(/\n/).map(function (s) { return s.trim(); }).filter(Boolean);
           const cm = '<w:tcMar><w:top w:w="40" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:bottom w:w="40" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tcMar>';
           ctbl += '<w:tr><w:trPr><w:cantSplit/></w:trPr>' +
-            '<w:tc><w:tcPr><w:tcW w:w="1985" w:type="dxa"/>' + cm + '</w:tcPr>' + para(run(r[0], { b: true }), { jc: 'left', after: 0 }) + '</w:tc>' +
-            '<w:tc><w:tcPr><w:tcW w:w="284" w:type="dxa"/>' + cm + '</w:tcPr>' + para(run(':', { b: true }), { jc: 'left', after: 0 }) + '</w:tc>' +
+            '<w:tc><w:tcPr><w:tcW w:w="1985" w:type="dxa"/>' + cm + '</w:tcPr>' + para(run(r[0], { b: true }), { style: 'SMCTableText', line: 360 }) + '</w:tc>' +
+            '<w:tc><w:tcPr><w:tcW w:w="284" w:type="dxa"/>' + cm + '</w:tcPr>' + para(run(':', { b: true }), { style: 'SMCTableText', line: 360 }) + '</w:tc>' +
             '<w:tc><w:tcPr><w:tcW w:w="6956" w:type="dxa"/>' + cm + '</w:tcPr>' +
-            lines.map(function (l) { return para(richRuns(l), { jc: 'both', after: 0 }); }).join('') + '</w:tc></w:tr>';
+            lines.map(function (l) { return para(richRuns(l), { after: 0 }); }).join('') + '</w:tc></w:tr>';
         });
         ctbl += '</w:tbl>';
         B.push(ctbl);
         B.push(emptyPara(120));
       }
       if (data.objectivesIntro) B.push(para(richRuns(data.objectivesIntro), { after: 60 }));
-      if (data.objectivesStyle === 'paragraph') objectives.forEach(function (o) { B.push(para(richRuns(o), { after: 160 })); });
-      else objectives.forEach(function (o) { B.push(para(richRuns(o), { numId: BULLET_NUM_ID, after: 0 })); });
+      if (data.objectivesStyle === 'paragraph') objectives.forEach(function (o) { B.push(para(richRuns(o))); });
+      else objectives.forEach(function (o) { B.push(para(richRuns(o), { style: 'SMCBullet' })); });
     }
 
     // ===== Description =====
@@ -270,26 +318,26 @@
     const closing = splitParas(data.descClosing);
     if (descParas.length || sessions.length || closing.length) {
       B.push(heading('Description of the Event'));
-      descParas.forEach(function (p) { B.push(para(richRuns(p), { after: 160 })); });
+      descParas.forEach(function (p) { B.push(para(richRuns(p))); });
       sessions.forEach(function (s, i) {
         let head = '';
         const label = (s.label || ('Session ' + (i + 1))).trim();
         head += run(label + (s.title ? ': ' : ''), { b: true });
         if (s.title) head += run(s.title, { b: true, i: true });
         if (s.speaker) head += run(' – ' + s.speaker);
-        B.push(para(head, { after: 120, keepNext: !!s.text, jc: 'both' }));
-        splitParas(s.text).forEach(function (p) { B.push(para(richRuns(p), { after: 160 })); });
+        B.push(para(head, { after: 120, keepNext: !!s.text }));
+        splitParas(s.text).forEach(function (p) { B.push(para(richRuns(p))); });
       });
-      closing.forEach(function (p) { B.push(para(richRuns(p), { after: 160 })); });
+      closing.forEach(function (p) { B.push(para(richRuns(p))); });
     }
 
     // ===== Outcomes =====
     const outcomes = (data.outcomes || []).filter(Boolean);
     if (outcomes.length || data.outcomesIntro) {
       B.push(heading('Outcomes of the Event'));
-      if (data.outcomesIntro) B.push(para(richRuns(data.outcomesIntro), { after: 60, keepNext: outcomes.length > 0 }));
-      if (data.outcomesStyle === 'paragraph') outcomes.forEach(function (o) { B.push(para(richRuns(o), { after: 160 })); });
-      else outcomes.forEach(function (o) { B.push(para(richRuns(o), { numId: BULLET_NUM_ID, after: 0 })); });
+      if (data.outcomesIntro) B.push(para(richRuns(data.outcomesIntro), { after: 60 }));
+      if (data.outcomesStyle === 'paragraph') outcomes.forEach(function (o) { B.push(para(richRuns(o))); });
+      else outcomes.forEach(function (o) { B.push(para(richRuns(o), { style: 'SMCBullet' })); });
     }
 
     // ===== Photographs – two per page, one below the other, as large as the page allows =====
@@ -314,9 +362,11 @@
         const maxH = Math.max(2.2, (PHOTO_USABLE_H - fixed) / 2);
         pair.forEach(function (p, k) {
           const s = fit(p.img, PAGE_W_IN, maxH);
+          // "Report Picture" keeps each photograph on the same page as its own caption;
+          // the first photograph of each later pair starts a new page
           B.push(para(drawing(addImage(p.img), s.w, s.h, 'Photograph ' + (++photoNo)),
-            { jc: 'center', before: 0, after: 240, line: 240, keepNext: true, pageBreakBefore: k === 0 && !firstPage }));
-          B.push(para(richRuns(p.caption || ''), { jc: 'center', after: k === 0 ? 600 : 0, line: 276 }));
+            { style: (k === 0 && !firstPage) ? 'SMCPictureNewPage' : 'SMCPicture' }));
+          B.push(para(richRuns(p.caption || ''), { style: 'SMCCaption', after: k === 0 ? 600 : 0 }));
         });
       }
     }
@@ -328,7 +378,7 @@
     const USABLE_H = PAGE_H_IN - 0.35;
     const HEADING_H = 0.45;                         // heading at top of page (1.5 spacing + 8pt after)
     function textBlockH(text) {                     // justified 12pt TNR, 1.5 spacing, ~95 characters per line
-      return splitParas(text).reduce(function (h, p) { return h + Math.ceil(p.length / 95) * 0.29 + 0.11; }, 0);
+      return splitParas(text).reduce(function (h, p) { return h + Math.ceil(p.length / 95) * 0.29 + 0.17; }, 0);
     }
 
     // ===== Participant list / certificate: first sheet shares the page with the heading, the rest get a page each =====
@@ -336,12 +386,12 @@
       pages = (pages || []).filter(Boolean);
       if (!pages.length && !noteTop) return;
       B.push(heading(title, { pageBreakBefore: true }));
-      if (noteTop) splitParas(noteTop).forEach(function (p) { B.push(para(richRuns(p), { after: 160, keepNext: true })); });
+      if (noteTop) splitParas(noteTop).forEach(function (p) { B.push(para(richRuns(p))); });
       const firstMax = USABLE_H - HEADING_H - textBlockH(noteTop);
       pages.forEach(function (img, i) {
         const s = fit(img, PAGE_W_IN, i === 0 ? firstMax : USABLE_H - 0.05);
         B.push(para(drawing(addImage(img), s.w, s.h, title + ' ' + (i + 1)),
-          { jc: 'center', after: 0, line: 240, pageBreakBefore: i > 0 }));
+          { style: i > 0 ? 'SMCPictureNewPage' : 'SMCPicture', after: 0, keepNext: false }));
       });
     }
 
@@ -374,7 +424,7 @@
     const fb = (data.feedbackPages || []).filter(Boolean);
     if (fb.length || data.feedbackText) {
       B.push(heading('Feedback on the Event', { pageBreakBefore: true }));
-      splitParas(data.feedbackText).forEach(function (p) { B.push(para(richRuns(p), { after: 160 })); });
+      splitParas(data.feedbackText).forEach(function (p) { B.push(para(richRuns(p))); });
       const IMG_GAP = 0.13;                                 // paragraph spacing under each chart
       const firstAvail = USABLE_H - HEADING_H - textBlockH(data.feedbackText);
       const pagesFb = [{ avail: firstAvail, used: 0, items: [] }];
@@ -403,14 +453,14 @@
         pg.items.forEach(function (it, ii) {
           k++;
           B.push(para(drawing(addImage(it.img), it.w, it.h, 'Feedback ' + k),
-            { jc: 'center', after: 90, line: 240, pageBreakBefore: pi > 0 && ii === 0 }));
+            { style: (pi > 0 && ii === 0) ? 'SMCPictureNewPage' : 'SMCPicture', after: 90, keepNext: false }));
         });
       });
     }
 
     // ===== Signature block =====
     if (nSig) {
-      B.push('<w:p><w:pPr><w:keepNext/><w:spacing w:before="0" w:after="240" w:line="240" w:lineRule="auto"/></w:pPr></w:p>');
+      B.push(emptyPara(240));
       const total = 9293;
       const cols = nSig === 1 ? 1 : perRow;
       const colW = Math.floor(total / cols);
@@ -425,22 +475,21 @@
       for (let c = 0; c < cols; c++) st += '<w:gridCol w:w="' + colW + '"/>';
       st += '</w:tblGrid>';
       for (let r = 0; r < sigRows; r++) {
-        const lastRow = r === sigRows - 1;
         st += '<w:tr><w:trPr><w:cantSplit/></w:trPr>';
         for (let c = 0; c < cols; c++) {
           const s = sigs[r * cols + c];
           const jc = jcFor(c);
           let cell = '';
           if (!s) {
-            cell = para('', { jc: jc, after: 0, line: 240 });
+            cell = para('', { style: 'SMCSignature', jc: jc });
           } else {
             if (s.img) {
               const sz = fit(s.img, 1.9, 0.85);
               cell += para(drawing(addImage(s.img), sz.w, sz.h, 'Signature ' + (r * cols + c + 1)),
-                { jc: jc, before: r > 0 ? 200 : 0, after: 40, line: 240, keepNext: true });
+                { style: 'SMCSignature', jc: jc, before: r > 0 ? 200 : 0, after: 40 });
             } else {
-              cell += para('', { jc: jc, before: r > 0 ? 200 : 0, after: 0, line: 240, keepNext: true }) +
-                para('', { jc: jc, after: 0, line: 240, keepNext: true });
+              cell += para('', { style: 'SMCSignature', jc: jc, before: r > 0 ? 200 : 0 }) +
+                para('', { style: 'SMCSignature', jc: jc });
             }
             const textLines = [];
             [s.name, s.designation, s.institution].forEach(function (line, k) {
@@ -448,8 +497,8 @@
                 textLines.push(run(l, { b: k === 0 && !!data.boldSignName }));
               });
             });
-            textLines.forEach(function (x, li) {
-              cell += para(x, { jc: jc, after: 0, line: 240, keepNext: !(lastRow && li === textLines.length - 1) });
+            textLines.forEach(function (x) {
+              cell += para(x, { style: 'SMCSignature', jc: jc });
             });
           }
           st += '<w:tc><w:tcPr><w:tcW w:w="' + colW + '" w:type="dxa"/></w:tcPr>' + cell + '</w:tc>';
