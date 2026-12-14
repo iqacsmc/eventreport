@@ -128,10 +128,10 @@
    * data: {
    *   academicYear, eventName, organisedBy (string, multi-line), date, participants,
    *   invites: [img], inviteCaption,
-   *   course: {title, code, outcomes}, objectivesIntro, objectives: [str],
+   *   course: {title, code, outcomes}, objectivesIntro, objectives: [str], objectivesStyle: 'bullets'|'paragraph',
    *   descIntro: str (paragraphs separated by blank lines), sessions: [{label,title,speaker,text}], descClosing,
-   *   outcomesIntro, outcomes: [str],
-   *   photoHeading, photos: [{img, caption}],
+   *   outcomesIntro, outcomes: [str], outcomesStyle: 'bullets'|'paragraph',
+   *   geoPhotos: [{img, caption}], photos: [{img, caption}],
    *   participantPages: [img], participantNote,
    *   certificates: [img],
    *   feedbackPages: [img], feedbackText,
@@ -260,7 +260,8 @@
         B.push(emptyPara(120));
       }
       if (data.objectivesIntro) B.push(para(richRuns(data.objectivesIntro), { after: 60 }));
-      objectives.forEach(function (o) { B.push(para(richRuns(o), { numId: BULLET_NUM_ID, after: 0 })); });
+      if (data.objectivesStyle === 'paragraph') objectives.forEach(function (o) { B.push(para(richRuns(o), { after: 160 })); });
+      else objectives.forEach(function (o) { B.push(para(richRuns(o), { numId: BULLET_NUM_ID, after: 0 })); });
     }
 
     // ===== Description =====
@@ -287,16 +288,20 @@
     if (outcomes.length || data.outcomesIntro) {
       B.push(heading('Outcomes of the Event'));
       if (data.outcomesIntro) B.push(para(richRuns(data.outcomesIntro), { after: 60, keepNext: outcomes.length > 0 }));
-      outcomes.forEach(function (o) { B.push(para(richRuns(o), { numId: BULLET_NUM_ID, after: 0 })); });
+      if (data.outcomesStyle === 'paragraph') outcomes.forEach(function (o) { B.push(para(richRuns(o), { after: 160 })); });
+      else outcomes.forEach(function (o) { B.push(para(richRuns(o), { numId: BULLET_NUM_ID, after: 0 })); });
     }
 
     // ===== Photographs – two per page, one below the other, as large as the page allows =====
+    // Two sections: Geotagged Photographs, then Photographs. Either may be empty.
     // Each photograph uses the full text width unless that would make the pair too tall for one
     // page; then it is narrowed just enough (portrait photographs are limited by height).
     // Photographs are never cropped.
-    const photos = (data.photos || []).filter(function (p) { return p.img; });
-    if (photos.length) {
-      B.push(heading(data.photoHeading || 'Photographs (Geotagged and Non-Geotagged)', { pageBreakBefore: true }));
+    let photoNo = 0;
+    function photoSection(title, list) {
+      const photos = (list || []).filter(function (p) { return p.img; });
+      if (!photos.length) return;
+      B.push(heading(title, { pageBreakBefore: true }));
       const PHOTO_USABLE_H = PAGE_H_IN - 0.4;              // safety margin so Word keeps each pair on one page
       const captionH = function (c) { return Math.max(1, Math.ceil(String(c || ' ').length / 85)) * 0.21; };
       for (let start = 0; start < photos.length; start += 2) {
@@ -308,14 +313,15 @@
         if (pair.length === 1) fixed += 0.21;              // a lone last photo is sized like the others
         const maxH = Math.max(2.2, (PHOTO_USABLE_H - fixed) / 2);
         pair.forEach(function (p, k) {
-          const i = start + k;
           const s = fit(p.img, PAGE_W_IN, maxH);
-          B.push(para(drawing(addImage(p.img), s.w, s.h, 'Photograph ' + (i + 1)),
+          B.push(para(drawing(addImage(p.img), s.w, s.h, 'Photograph ' + (++photoNo)),
             { jc: 'center', before: 0, after: 240, line: 240, keepNext: true, pageBreakBefore: k === 0 && !firstPage }));
           B.push(para(richRuns(p.caption || ''), { jc: 'center', after: k === 0 ? 600 : 0, line: 276 }));
         });
       }
     }
+    photoSection('Geotagged Photographs', data.geoPhotos);
+    photoSection('Photographs', data.photos);
 
     // ===== Layout estimates (inches) =====
     // Conservative numbers so the result also fits in Word, which lays out slightly differently from other viewers.

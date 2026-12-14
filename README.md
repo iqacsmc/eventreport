@@ -24,7 +24,7 @@ If you want to try it without hosting, open `index.html` in Chrome or Edge. Ever
 | Objectives, with optional Course Title / Code / PO-PSO-CO | New page, as bullet points |
 | Description (intro, sessions with resource persons, closing) | Paragraphs. Sessions follow the sample's pattern: **Session 1:** ***Title*** – Speaker |
 | Outcomes | Bullet points with an optional lead-in sentence |
-| Photographs with captions (drag to reorder) | New page, **two photographs per page**, one below the other, each as large as fits (full width where possible, never cropped), headed *Geotagged Photographs* or *Photographs* |
+| Geotagged Photographs and Photographs, with captions (at least one of the two; drag to reorder) | Each on new pages under its own heading, **two photographs per page**, one below the other, each as large as fits (never cropped) |
 | Participant list (scans or PDF) | New page. The first sheet is sized to fit under the heading; each further sheet fills a page of its own |
 | Sample certificate | New page |
 | Feedback (Google Forms charts or scans, plus an optional summary) | New page. Chart sizes are adjusted so the signature fits on the same page as the last chart |
@@ -56,13 +56,13 @@ The question IDs and option texts are stored in `js/form-link.js`. They were rea
 
 - **Bold and italic text:** in any text box, type `**bold**` or `*italic*`.
 - **Paragraphs:** leave a blank line between paragraphs.
-- **Objectives and outcomes:** put one point on each line. Each line becomes a bullet.
+- **Objectives and outcomes:** choose **Bullet points** (one point per line, each becomes a bullet) or **Paragraph** (written as normal paragraphs, no bullets; leave a blank line between paragraphs).
 - **Word counts:** the counters show the template's targets (description 150–200 words, outcomes 50–100 words).
 - **PDF uploads:** every page of an uploaded PDF (for example a participant list) is added as an image. Reading PDFs needs an internet connection, because the PDF reader (pdf.js) loads from cdnjs. Images work offline.
 - **Reordering:** drag thumbnails or photographs with the mouse. On a phone or tablet, use the arrow buttons.
 - **Photo sizes:** large photographs are shrunk automatically so the Word file stays a manageable size. Phone photos are also turned the right way up.
 - **iPhone photos (HEIC):** convert these to JPG first. Most browsers other than Safari can't read HEIC.
-- **Save draft** downloads your typed text as a small `.json` file. **Open draft** loads it back later, but you'll need to upload the images again.
+- **Save draft** downloads everything you've entered as a `.json` file, including the invite, photographs (with captions), participant list, certificate, feedback and signatures. **Open draft** loads it all back. A draft with many photographs can be a few MB. Drafts saved before this change contain text only.
 - **After downloading:** open the report in Word, check page breaks, and make any final edits.
 
 ## Files

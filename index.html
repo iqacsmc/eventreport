@@ -19,7 +19,7 @@
         <h1>Event Report Generator and Uploader</h1>
       </div>
       <div class="top-actions">
-        <button type="button" class="btn top" id="btnSaveDraft" title="Download the text you have typed as a small file">Save draft</button>
+        <button type="button" class="btn top" id="btnSaveDraft" title="Download everything you have entered, including images, as a draft file">Save draft</button>
         <label class="btn top" title="Open a draft file you saved earlier">Open draft
           <input type="file" id="draftFile" accept=".json,application/json" hidden>
         </label>
@@ -29,7 +29,7 @@
   </header>
 
   <div class="privacy-note">
-    Nothing you enter is stored. Use <strong>Save draft</strong> to keep your text for later.
+    Nothing you enter is stored. Use <strong>Save draft</strong> to keep your work, images included, for later.
   </div>
 
   <div class="layout">
@@ -133,7 +133,7 @@
             <input type="text" id="objectivesIntro" name="objectivesIntro" placeholder="e.g. The programme aimed:">
           </div>
           <div class="field">
-            <label for="objectives">Objectives <span class="req">*</span></label>
+            <div class="label-row"><label for="objectives">Objectives <span class="req">*</span></label><div class="style-toggle" role="radiogroup" aria-label="Format"><label><input type="radio" name="objectivesStyle" value="bullets" checked> Bullet points</label><label><input type="radio" name="objectivesStyle" value="paragraph"> Paragraph</label></div></div>
             <textarea id="objectives" name="objectives" rows="5" placeholder="One objective per line — each becomes a bullet point&#10;To familiarise …&#10;To enhance …"></textarea>
           </div>
         </section>
@@ -161,27 +161,31 @@
             <input type="text" id="outcomesIntro" name="outcomesIntro" value="By the end of the programme, the participants were able to">
           </div>
           <div class="field">
-            <label for="outcomes">Outcomes <span class="req">*</span></label>
+            <div class="label-row"><label for="outcomes">Outcomes <span class="req">*</span></label><div class="style-toggle" role="radiogroup" aria-label="Format"><label><input type="radio" name="outcomesStyle" value="bullets" checked> Bullet points</label><label><input type="radio" name="outcomesStyle" value="paragraph"> Paragraph</label></div></div>
             <textarea id="outcomes" name="outcomes" rows="5" placeholder="One outcome per line — each becomes a bullet point"></textarea>
           </div>
         </section>
 
         <!-- 6. PHOTOS -->
         <section class="card" id="sec-photos">
-          <h2><span class="num">6</span>Photographs</h2>
-          <p class="hint">Add a caption for each photograph. Drag to change the order.</p>
-          <div class="field">
-            <label for="photoHeading">Section heading</label>
-            <select id="photoHeading" name="photoHeading">
-              <option>Geotagged Photographs</option>
-              <option>Photographs</option>
-            </select>
+          <h2><span class="num">6</span>Photographs <span class="req">*</span></h2>
+          <p class="hint">Add photographs to at least one of the two parts below. Add a caption for each photograph. Drag to change the order.</p>
+          <div class="photo-group">
+            <h3 class="sub-title">Geotagged Photographs</h3>
+            <div class="dropzone" data-target="geoPhotos" data-accept="image" tabindex="0">
+              <input type="file" accept="image/*" multiple hidden>
+              <div class="dz-text"><strong>Choose geotagged photographs</strong> or drag them here<br><span>JPG or PNG</span></div>
+            </div>
+            <div class="photo-list" id="list-geoPhotos"></div>
           </div>
-          <div class="dropzone" data-target="photos" data-accept="image" tabindex="0">
-            <input type="file" accept="image/*" multiple hidden>
-            <div class="dz-text"><strong>Choose photographs</strong> or drag them here<br><span>JPG or PNG</span></div>
+          <div class="photo-group">
+            <h3 class="sub-title">Photographs</h3>
+            <div class="dropzone" data-target="photos" data-accept="image" tabindex="0">
+              <input type="file" accept="image/*" multiple hidden>
+              <div class="dz-text"><strong>Choose photographs</strong> or drag them here<br><span>JPG or PNG</span></div>
+            </div>
+            <div class="photo-list" id="list-photos"></div>
           </div>
-          <div class="photo-list" id="list-photos"></div>
         </section>
 
         <!-- 7. PARTICIPANTS -->

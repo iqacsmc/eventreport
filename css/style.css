@@ -256,3 +256,18 @@ input[type=text], input[type=date], select, textarea { font-family: var(--font-r
 .field-error { display: block; color: var(--danger); font-size: .8rem; margin-top: .3rem; }
 .pickers.invalid { outline: 2px solid var(--danger); outline-offset: 3px; border-radius: 8px; }
 .picker.invalid { border-color: var(--danger); box-shadow: 0 0 0 2px rgba(179, 38, 30, .15); }
+
+/* ---------- bullet / paragraph choice ---------- */
+.label-row { display: flex; justify-content: space-between; align-items: center; gap: .8rem; flex-wrap: wrap; margin-bottom: .3rem; }
+.label-row > label { margin-bottom: 0; }
+.style-toggle { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; font-size: .82rem; }
+.style-toggle label { display: flex; align-items: center; gap: .35rem; padding: .3rem .7rem; margin: 0; font-weight: 600; cursor: pointer; color: var(--muted); }
+.style-toggle label + label { border-left: 1px solid var(--line); }
+.style-toggle input { accent-color: var(--brand); margin: 0; }
+.style-toggle label:has(input:checked) { background: var(--brand-soft); color: var(--brand-ink); }
+
+/* ---------- two photo groups ---------- */
+.photo-group { border: 1px solid var(--line); border-radius: 9px; padding: .8rem .9rem .3rem; margin-bottom: .9rem; background: #fcfdfe; }
+.photo-group .sub-title { font: 600 .95rem/1.3 var(--font); color: var(--brand-ink); margin: 0 0 .6rem; }
+.photo-group .photo-list { margin-bottom: .6rem; }
+#sec-photos.invalid-photos .photo-group { border-color: var(--danger); }

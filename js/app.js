@@ -14,7 +14,8 @@
   // Image lists held in memory only
   const state = {
     invites: [],
-    photos: [],          // {img, caption, name}
+    geoPhotos: [],       // {img, caption}  – Geotagged Photographs
+    photos: [],          // {img, caption}  – Photographs
     participantPages: [],
     certificates: [],
     feedbackPages: []
@@ -24,6 +25,7 @@
   const PROFILES = {
     invites: { maxPx: 2000, type: 'auto', quality: 0.9 },
     photos: { maxPx: 1600, type: 'jpeg', quality: 0.85 },
+    geoPhotos: { maxPx: 1600, type: 'jpeg', quality: 0.85 },
     participantPages: { maxPx: 2000, type: 'jpeg', quality: 0.82 },
     certificates: { maxPx: 2000, type: 'auto', quality: 0.9 },
     feedbackPages: { maxPx: 1800, type: 'auto', quality: 0.9 },
@@ -105,7 +107,7 @@
       'sec-objectives': !!$('#objectives').value.trim(),
       'sec-description': !!($('#descIntro').value.trim() || $$('.session .s-text').some(t => t.value.trim())),
       'sec-outcomes': !!$('#outcomes').value.trim(),
-      'sec-photos': state.photos.length > 0,
+      'sec-photos': state.photos.length + state.geoPhotos.length > 0,
       'sec-participants': state.participantPages.length > 0,
       'sec-certificate': state.certificates.length > 0,
       'sec-feedback': state.feedbackPages.length > 0 || !!$('#feedbackText').value.trim(),
@@ -246,7 +248,7 @@
         try {
           const imgs = await processFile(f, target, allowPdf);
           imgs.forEach(img => {
-            if (target === 'photos') state.photos.push({ img, caption: '' });
+            if (PHOTO_LISTS.includes(target)) state[target].push({ img, caption: '' });
             else state[target].push(img);
           });
           added += imgs.length;
@@ -256,6 +258,7 @@
           await new Promise(r => setTimeout(r, 1800));
         }
       }
+      if (added && PHOTO_LISTS.includes(target)) $('#sec-photos').classList.remove('invalid-photos');
       if (added) setStatus(added + (added === 1 ? ' image' : ' images') + ' added.', 'ok');
     } finally {
       dz.classList.remove('busy');
@@ -304,7 +307,7 @@
   }
 
   function render(target) {
-    if (target === 'photos') return renderPhotos();
+    if (PHOTO_LISTS.includes(target)) return renderPhotos(target);
     const box = $('#list-' + target);
     box.innerHTML = '';
     state[target].forEach((img, i) => {
@@ -330,10 +333,14 @@
     });
   }
 
-  function renderPhotos() {
-    const box = $('#list-photos');
+  const PHOTO_LISTS = ['geoPhotos', 'photos'];
+  function renderPhotos(target) {
+    if (!target) { PHOTO_LISTS.forEach(renderPhotos); return; }
+    const list = state[target];
+    const box = $('#list-' + target);
+    const rerender = () => renderPhotos(target);
     box.innerHTML = '';
-    state.photos.forEach((p, i) => {
+    list.forEach((p, i) => {
       if (i > 0 && i % 2 === 0) {
         const d = document.createElement('div'); d.className = 'page-divider'; d.textContent = 'New page';
         box.appendChild(d);
@@ -346,8 +353,8 @@
         '<button type="button" class="icon-btn del" data-a="del" title="Remove">✕</button></div>';
       $('img', row).src = p.img.url;
       $('img', row).draggable = false;
-      makeSortable(row, i, state.photos, false, renderPhotos);
-      $('.p-num', row).textContent = 'Photograph ' + (i + 1) + ' · ' + (p.img.name || '');
+      makeSortable(row, i, list, false, rerender);
+      $('.p-num', row).textContent = (target === 'geoPhotos' ? 'Geotagged photograph ' : 'Photograph ') + (i + 1) + ' · ' + (p.img.name || '');
       const cap = $('.p-cap', row);
       cap.addEventListener('dragstart', e => e.preventDefault());
       cap.addEventListener('mousedown', () => { row.draggable = false; });
@@ -356,10 +363,10 @@
       cap.addEventListener('input', () => { p.caption = cap.value; dirty = true; });
       row.addEventListener('click', e => {
         const a = e.target.dataset && e.target.dataset.a; if (!a) return;
-        if (a === 'del') { URL.revokeObjectURL(p.img.url); state.photos.splice(i, 1); }
-        if (a === 'up') move(state.photos, i, -1);
-        if (a === 'down') move(state.photos, i, 1);
-        renderPhotos(); changed();
+        if (a === 'del') { URL.revokeObjectURL(p.img.url); list.splice(i, 1); }
+        if (a === 'up') move(list, i, -1);
+        if (a === 'down') move(list, i, 1);
+        rerender(); changed();
       });
       box.appendChild(row);
     });
@@ -416,6 +423,7 @@
       else node.remove();
       renumberSignatories(); changed();
     });
+    if (data && data.img) { node._img = data.img; show(); }
     if (data) {
       $('.g-name', node).value = data.name || '';
       $('.g-desig', node).value = data.designation || '';
@@ -431,9 +439,33 @@
   }
 
   // ---------------------------------------------------------------- collect / fill
+  // ---------------------------------------------------------------- bullet points or paragraph
+  const STYLE_FIELDS = ['objectives', 'outcomes'];
+  const STYLE_HINTS = {
+    objectives: { bullets: 'One objective per line \u2014 each becomes a bullet point\nTo familiarise \u2026\nTo enhance \u2026',
+                  paragraph: 'Write the objectives as a paragraph. Leave a blank line between paragraphs.' },
+    outcomes:   { bullets: 'One outcome per line \u2014 each becomes a bullet point',
+                  paragraph: 'Write the outcomes as a paragraph. Leave a blank line between paragraphs.' }
+  };
+  function getStyle(f) { const r = document.querySelector('input[name="' + f + 'Style"]:checked'); return r ? r.value : 'bullets'; }
+  function setStyle(f, v) {
+    const r = document.querySelector('input[name="' + f + 'Style"][value="' + v + '"]');
+    if (r) r.checked = true;
+    $('#' + f).placeholder = STYLE_HINTS[f][v === 'paragraph' ? 'paragraph' : 'bullets'];
+  }
+  function paras(text) {
+    return String(text || '').split(/\n\s*\n/).map(p => p.replace(/\s*\n\s*/g, ' ').trim()).filter(Boolean);
+  }
+  function initStyleToggles() {
+    STYLE_FIELDS.forEach(f => {
+      setStyle(f, getStyle(f));
+      $$('input[name="' + f + 'Style"]').forEach(r => r.addEventListener('change', () => { setStyle(f, getStyle(f)); dirty = true; }));
+    });
+  }
+
   const TEXT_IDS = ['academicYear', 'eventName', 'organisedBy', 'participants', 'dateFrom', 'dateTo', 'dateText', 'inviteCaption',
     'courseTitle', 'courseCode', 'courseOutcomes', 'objectivesIntro', 'objectives', 'descIntro', 'descClosing',
-    'outcomesIntro', 'outcomes', 'photoHeading', 'participantNote', 'feedbackText', 'signatureAlign', 'fileName',
+    'outcomesIntro', 'outcomes', 'participantNote', 'feedbackText', 'signatureAlign', 'fileName',
     'cfFacultyName', 'cfFacultyMobile', 'cfLevel', 'cfMode', 'cfMou', 'cfAlumnae', 'cfFmm150', 'cfCategory', 'cfTheme',
     'cfCourseCodes', 'cfOrganiser'];
   const CF_GROUPS = ['departments', 'centres', 'clubs', 'units'];
@@ -449,6 +481,8 @@
     d.sessions = $$('.session').map(s => ({ label: $('.s-label', s).value, title: $('.s-title', s).value, speaker: $('.s-speaker', s).value, text: $('.s-text', s).value }));
     d.signatories = $$('.signatory').map(s => ({ name: $('.g-name', s).value, designation: $('.g-desig', s).value, institution: $('.g-inst', s).value }));
     d.photoCaptions = state.photos.map(p => p.caption || '');
+    d.geoPhotoCaptions = state.geoPhotos.map(p => p.caption || '');
+    STYLE_FIELDS.forEach(f => { d[f + 'Style'] = getStyle(f); });
     d.cfGroups = {};
     CF_GROUPS.forEach(g => { d.cfGroups[g] = $$('.check-grid[data-group="' + g + '"] input:checked').map(i => i.value); });
     return d;
@@ -469,6 +503,8 @@
     const sigs = d.signatories && d.signatories.length ? d.signatories : [{}];
     $('#signatories').innerHTML = ''; sigs.forEach(s => addSignatory(s));
     (d.photoCaptions || []).forEach((c, i) => { if (state.photos[i]) state.photos[i].caption = c; });
+    (d.geoPhotoCaptions || []).forEach((c, i) => { if (state.geoPhotos[i]) state.geoPhotos[i].caption = c; });
+    STYLE_FIELDS.forEach(f => setStyle(f, d[f + 'Style'] || 'bullets'));
     CF_GROUPS.forEach(g => {
       const picked = (d.cfGroups && d.cfGroups[g]) || [];
       $$('.check-grid[data-group="' + g + '"] input').forEach(i => { i.checked = picked.includes(i.value); });
@@ -492,13 +528,15 @@
       inviteCaption: t.inviteCaption.trim() || 'Invite of the Event',
       course: curricular ? { title: t.courseTitle.trim(), code: t.courseCode.trim(), outcomes: t.courseOutcomes.trim() } : null,
       objectivesIntro: t.objectivesIntro.trim(),
-      objectives: lines(t.objectives),
+      objectivesStyle: t.objectivesStyle,
+      objectives: t.objectivesStyle === 'paragraph' ? paras(t.objectives) : lines(t.objectives),
       descIntro: t.descIntro,
       sessions: t.sessions,
       descClosing: t.descClosing,
       outcomesIntro: t.outcomesIntro.trim(),
-      outcomes: lines(t.outcomes),
-      photoHeading: t.photoHeading,
+      outcomesStyle: t.outcomesStyle,
+      outcomes: t.outcomesStyle === 'paragraph' ? paras(t.outcomes) : lines(t.outcomes),
+      geoPhotos: state.geoPhotos,
       photos: state.photos,
       participantPages: state.participantPages,
       participantNote: t.participantNote.trim(),
@@ -624,14 +662,17 @@
     const firstBad = validate(required.concat($('#curricular').checked ? ['courseCode'] : []), required);
     if (firstBad) { goTo(firstBad, 'Please correct the highlighted field before generating the report.'); return; }
     const data = buildData();
+    // at least one photograph, geotagged or not
+    const noPhotos = !data.geoPhotos.length && !data.photos.length;
+    $('#sec-photos').classList.toggle('invalid-photos', noPhotos);
+    if (noPhotos) { goTo($('#sec-photos'), 'Please add at least one photograph (geotagged or not) in section 6.'); return; }
     const missing = [];
     if (!data.objectives.length) missing.push('objectives');
     if (!data.outcomes.length) missing.push('outcomes');
-    if (!data.photos.length) missing.push('photographs');
     if (!data.participantPages.length) missing.push('participant list');
     if (!data.feedbackPages.length && !data.feedbackText.trim()) missing.push('feedback');
     if (!data.signatories.some(s => s.img)) missing.push('signature image');
-    const uncaptioned = data.photos.filter(p => !String(p.caption || '').trim()).length;
+    const uncaptioned = data.geoPhotos.concat(data.photos).filter(p => !String(p.caption || '').trim()).length;
 
     const btn = $('#btnGenerate');
     btn.disabled = true; setStatus('Building the Word document…');
@@ -753,28 +794,84 @@
   }
 
   // ---------------------------------------------------------------- drafts
-  function saveDraft() {
-    const d = collectText();
-    d._app = 'smc-event-report'; d._version = 1; d._saved = new Date().toISOString();
-    const blob = new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'Draft_' + (slug(d.eventName) || 'Event_Report') + '.json';
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-    dirty = false;
-    setStatus('Draft saved (text only). Images need to be uploaded again when you open the draft.', 'ok');
+  // Drafts are .json files. From version 2 they also carry the uploaded images (as base64),
+  // so a draft reopens with the invite, photographs, participant list, certificate, feedback and signatures.
+  const IMAGE_LISTS = ['invites', 'geoPhotos', 'photos', 'participantPages', 'certificates', 'feedbackPages'];
+
+  function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(String(r.result).split(',')[1] || '');
+      r.onerror = () => reject(r.error);
+      r.readAsDataURL(blob);
+    });
   }
+  async function packImage(img) {
+    if (!img) return null;
+    const type = img.ext === 'png' ? 'image/png' : 'image/jpeg';
+    return { ext: img.ext, width: img.width, height: img.height, name: img.name || '', data: await blobToBase64(new Blob([img.bytes], { type })) };
+  }
+  function unpackImage(o) {
+    if (!o || !o.data) return null;
+    const bin = atob(o.data);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const type = o.ext === 'png' ? 'image/png' : 'image/jpeg';
+    return { bytes, ext: o.ext === 'png' ? 'png' : 'jpeg', width: o.width, height: o.height, name: o.name || '', url: URL.createObjectURL(new Blob([bytes], { type })) };
+  }
+
+  async function saveDraft() {
+    const btn = $('#btnSaveDraft');
+    btn.disabled = true;
+    try {
+      const d = collectText();
+      d._app = 'smc-event-report'; d._version = 2; d._saved = new Date().toISOString();
+      setStatus('Saving draft with images…');
+      d._images = {};
+      for (const k of IMAGE_LISTS) {
+        d._images[k] = [];
+        for (const x of state[k]) d._images[k].push(await packImage(x.img || x));
+      }
+      d._images.signatures = [];
+      for (const node of $$('.signatory')) d._images.signatures.push(await packImage(node._img));
+      const blob = new Blob([JSON.stringify(d)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'Draft_' + (slug(d.eventName) || 'Event_Report') + '.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      dirty = false;
+      const n = IMAGE_LISTS.reduce((t, k) => t + state[k].length, 0) + d._images.signatures.filter(Boolean).length;
+      setStatus('Draft saved with ' + n + (n === 1 ? ' image' : ' images') + ' (' + (blob.size / 1048576).toFixed(1) + ' MB). Use Open draft to continue later.', 'ok');
+    } catch (err) {
+      console.error(err);
+      setStatus('Could not save the draft: ' + err.message, 'error');
+    } finally { btn.disabled = false; }
+  }
+
   function openDraft(file) {
+    setStatus('Opening draft…');
     const r = new FileReader();
     r.onload = () => {
       try {
         const d = JSON.parse(r.result);
         if (d._app !== 'smc-event-report') throw new Error('not a draft from this app');
-        fillText(d);
+        const imgs = d._images;
+        if (imgs) {
+          // replace the images on the page with the draft's
+          IMAGE_LISTS.forEach(k => {
+            state[k].forEach(x => URL.revokeObjectURL((x.img || x).url));
+            const list = (imgs[k] || []).map(unpackImage).filter(Boolean);
+            state[k] = PHOTO_LISTS.includes(k) ? list.map(img => ({ img, caption: '' })) : list;
+          });
+          (d.signatories || []).forEach((sg, i) => { sg.img = unpackImage((imgs.signatures || [])[i]); });
+        }
+        fillText(d);                       // also restores photo captions and signatories
+        IMAGE_LISTS.forEach(k => render(k));
         fileNameTouched = !!d.fileName;
-        setStatus('Draft opened. Please upload the images again.', 'ok');
-      } catch (err) { setStatus('Could not open the draft: ' + err.message, 'error'); }
+        dirty = false;
+        setStatus(imgs ? 'Draft opened with its images.' : 'Draft opened. This older draft has no images; please upload them again.', 'ok');
+      } catch (err) { console.error(err); setStatus('Could not open the draft: ' + err.message, 'error'); }
     };
     r.readAsText(file);
   }
@@ -787,6 +884,7 @@
     addSignatory();
     $('#courseBlock').hidden = true;
     $('#inviteCaption').value = 'Invite of the Event';
+    STYLE_FIELDS.forEach(f => setStyle(f, 'bullets'));
     courseCodesTouched = false; updatePickCounts();
     fileNameTouched = false; updateFileName();
     $$('.invalid').forEach(el => el.classList.remove('invalid'));
@@ -834,6 +932,7 @@
     window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
     initNavHighlight();
     initCollegeForm();
+    initStyleToggles();
     initValidation();
 
     if (!window.JSZip || !window.SMC_TEMPLATE_B64) setStatus('A required file did not load. Please make sure the lib/ and js/ folders were uploaded.', 'error');
